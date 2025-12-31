@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Our Journey | To My Best Friend</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .cursive { font-family: 'Dancing Script', cursive; }
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .timeline-line {
+            width: 2px;
+            background: linear-gradient(to bottom, #38bdf8, #6366f1, #a855f7, #ec4899, #fb7185);
+        }
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .screenshot-glow {
+            box-shadow: 0 0 25px rgba(56, 189, 248, 0.1);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .screenshot-glow:hover {
+            border-color: rgba(56, 189, 248, 0.4);
+            transform: scale(1.02);
+            box-shadow: 0 0 35px rgba(56, 189, 248, 0.2);
+        }
+        .fit-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+        }
+        
+        /* Lightbox Overlay */
+        #lightbox {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            cursor: zoom-out;
+        }
+        #lightbox.active { display: flex; }
+        #lightbox-content {
+            position: relative;
+            max-width: 90vw;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #lightbox img {
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: 12px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+            border: 1px solid rgba(255,255,255,0.1);
+            cursor: default;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .floating { animation: float 3s ease-in-out infinite; }
+
+        #stars-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: twinkle var(--duration) infinite;
+        }
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        .marquee {
+            white-space: nowrap;
+            overflow: hidden;
+            width: 100%;
+        }
+        .marquee span {
+            display: inline-block;
+            padding-left: 100%;
+            animation: marquee 12s linear infinite;
+        }
+        @keyframes marquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="stars-container"></div>
+
+    <!-- Lightbox Component -->
+    <div id="lightbox" onclick="closeLightbox()">
+        <div id="lightbox-content" onclick="event.stopPropagation()">
+            <img id="lightbox-img" src="" alt="Enlarged view">
+            <p id="lightbox-caption" class="mt-4 text-slate-300 font-medium italic text-center"></p>
+            <button onclick="closeLightbox()" class="absolute -top-12 right-0 text-white/70 hover:text-white flex items-center gap-2">
+                <span>Close</span>
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- MUSIC SECTION -->
+    <div class="fixed top-4 right-4 z-50 flex items-center gap-2">
+        <div id="track-display" class="glass px-4 py-2 rounded-full border border-white/10 hidden md:flex items-center min-w-[150px] max-w-[220px] overflow-hidden opacity-0 transition-opacity duration-500">
+            <div class="marquee text-[10px] uppercase tracking-widest text-blue-300 font-bold w-full">
+                <span id="track-name">Initializing Playlist...</span>
+            </div>
+        </div>
+
+        <button id="music-skip" class="glass p-3 md:p-4 rounded-full hover:bg-white/10 transition-all border border-white/20 shadow-lg active:scale-90" title="Next Track">
+            <svg class="w-4 h-4 md:w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+        <button id="music-toggle" class="glass p-3 md:p-4 rounded-full hover:bg-white/10 transition-all border border-white/20 shadow-lg active:scale-90" aria-label="Toggle Music">
+            <svg id="music-on" class="w-5 h-5 md:w-6 h-6 hidden text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+            <svg id="music-off" class="w-5 h-5 md:w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M4.27 3L3 4.27l9 9v.28c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4v-1.73L19.73 21 21 19.73 4.27 3zM14 7h4V3h-6v5.18l2 2z"/></svg>
+        </button>
+        <audio id="bg-music"></audio>
+    </div>
+
+    <!-- Hero Section -->
+    <section class="min-h-screen flex flex-col items-center justify-center text-center p-6 bg-gradient-to-b from-slate-900 to-indigo-950">
+        <div class="relative">
+            <div class="absolute -inset-4 bg-gradient-to-r from-blue-500 to-pink-500 rounded-full blur-3xl opacity-20 animate-pulse"></div>
+            <h1 class="relative text-5xl md:text-8xl font-bold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-purple-400 to-pink-500 px-2 tracking-tighter">
+                Our Journey
+            </h1>
+        </div>
+        <div class="max-w-2xl mx-auto space-y-6">
+            <p class="text-lg md:text-2xl text-blue-300 font-light italic">
+                "To the person who changed my life..."
+            </p>
+            <p class="text-base md:text-lg text-slate-300 leading-relaxed px-4 font-light">
+                Before the year ends, I wanted to surprise you with this. 
+                Meeting you was the best thing that ever happened to me.
+            </p>
+        </div>
+        <div class="animate-bounce mt-16 opacity-40">
+            <svg class="w-8 h-8 text-slate-500 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
+            </svg>
+        </div>
+    </section>
+
+    <!-- Timeline Section -->
+    <section class="max-w-5xl mx-auto py-12 md:py-20 px-4 md:px-6 relative">
+        <div class="absolute left-1/2 transform -translate-x-1/2 h-full timeline-line hidden md:block opacity-30"></div>
+        <div class="absolute left-6 h-full timeline-line md:hidden opacity-30"></div>
+        
+        <!-- Milestone 1 (Left Content, Right Image) -->
+        <div class="reveal mb-24 md:mb-32 flex flex-col md:flex-row items-start md:items-center justify-between w-full gap-8 pl-10 md:pl-0">
+            <div class="md:w-5/12 w-full text-left md:text-right">
+                <div class="glass p-6 md:p-8 rounded-[2rem]">
+                    <span class="text-blue-400 font-bold text-xs uppercase tracking-[0.2em]">The Beginning</span>
+                    <h3 class="text-2xl md:text-3xl font-semibold mt-2">Our First Convo</h3>
+                    <p class="text-slate-400 mt-4 text-sm md:text-base leading-relaxed">The day I am grateful for till now and will be forever. I loved every single bit of it. We got married on our first day - I call that a success.</p>
+                </div>
+            </div>
+            <div class="hidden md:flex items-center justify-center w-2/12 z-10">
+                <div class="w-4 h-4 bg-blue-400 rounded-full ring-4 ring-blue-900/40"></div>
+            </div>
+            <div class="md:w-5/12 w-full">
+                <div onclick="openLightbox('1.png', 'Our First Conversation')" class="screenshot-glow glass aspect-video rounded-2xl border border-white/10 overflow-hidden relative group">
+                    <img src="1.png" alt="First Conversation" class="fit-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
+                    <div class="hidden absolute inset-0 items-center justify-center text-slate-500 text-xs text-center p-4">Click to view: First Conversation</div>
+                    <div class="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <span class="bg-black/50 px-4 py-2 rounded-full text-xs backdrop-blur-sm border border-white/20">Click to enlarge</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Milestone 2 (Right Content, Left Image) -->
+        <div class="reveal mb-24 md:mb-32 flex flex-col md:flex-row-reverse items-start md:items-center justify-between w-full gap-8 pl-10 md:pl-0">
+            <div class="md:w-5/12 w-full text-left">
+                <div class="glass p-6 md:p-8 rounded-[2rem]">
+                    <span class="text-indigo-400 font-bold text-xs uppercase tracking-[0.2em]">The Connection</span>
+                    <h3 class="text-2xl md:text-3xl font-semibold mt-2">Quite Unique of a first DM ngl</h3>
+                    <p class="text-slate-400 mt-4 text-sm md:text-base leading-relaxed">It's funny how our first dm was about to instagram. But I am so glad for that dm cause we talked everyday non stop after that. Literally I was shaking so much that time it's crazy</p>
+                </div>
+            </div>
+            <div class="hidden md:flex items-center justify-center w-2/12 z-10">
+                <div class="w-4 h-4 bg-indigo-500 rounded-full ring-4 ring-indigo-900/40"></div>
+            </div>
+            <div class="md:w-5/12 w-full">
+                <div onclick="openLightbox('foryou.png', 'First DM Conversation')" class="screenshot-glow glass aspect-video rounded-2xl border border-white/10 overflow-hidden relative group">
+                    <img src="foryou.png" alt="First DM" class="fit-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
+                    <div class="hidden absolute inset-0 items-center justify-center text-slate-500 text-xs text-center p-4">Click to view: First DM</div>
+                    <div class="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <span class="bg-black/50 px-4 py-2 rounded-full text-xs backdrop-blur-sm border border-white/20">Click to enlarge</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Milestone 3 (Left Content, Right Image) -->
+        <div class="reveal mb-24 md:mb-32 flex flex-col md:flex-row items-start md:items-center justify-between w-full gap-8 pl-10 md:pl-0">
+            <div class="md:w-5/12 w-full text-left md:text-right">
+                <div class="glass p-6 md:p-8 rounded-[2rem]">
+                    <span class="text-purple-400 font-bold text-xs uppercase tracking-[0.2em]">The Fun</span>
+                    <h3 class="text-2xl md:text-3xl font-semibold mt-2">Mind boggling flirting?</h3>
+                    <p class="text-slate-400 mt-4 text-sm md:text-base leading-relaxed">Lol this was the most fun while also the most stressful thing of my life. Idk how I survived through this, but I'm glad I did.</p>
+                </div>
+            </div>
+            <div class="hidden md:flex items-center justify-center w-2/12 z-10">
+                <div class="w-4 h-4 bg-purple-500 rounded-full ring-4 ring-purple-900/40"></div>
+            </div>
+            <div class="md:w-5/12 w-full">
+                <div onclick="openLightbox('flirt.png', 'First Flirt')" class="screenshot-glow glass aspect-video rounded-2xl border border-white/10 overflow-hidden relative group">
+                    <img src="flirt.png" alt="First Flirt" class="fit-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
+                    <div class="hidden absolute inset-0 items-center justify-center text-slate-500 text-xs text-center p-4">Click to view: First Flirt</div>
+                    <div class="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <span class="bg-black/50 px-4 py-2 rounded-full text-xs backdrop-blur-sm border border-white/20">Click to enlarge</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Milestone 4 (Right Content, Left Image) -->
+        <div class="reveal mb-24 md:mb-32 flex flex-col md:flex-row-reverse items-start md:items-center justify-between w-full gap-8 pl-10 md:pl-0">
+            <div class="md:w-5/12 w-full text-left">
+                <div class="glass p-6 md:p-8 rounded-[2rem]">
+                    <span class="text-pink-400 font-bold text-xs uppercase tracking-[0.2em]">The Reveal?</span>
+                    <h3 class="text-2xl md:text-3xl font-semibold mt-2">A Unique Reveal ig?</h3>
+                    <p class="text-slate-400 mt-4 text-sm md:text-base leading-relaxed">When you showed me a picture of yourself. Lowkey might be the most stressful day of my life, but in a good way.</p>
+                </div>
+            </div>
+            <div class="hidden md:flex items-center justify-center w-2/12 z-10">
+                <div class="w-4 h-4 bg-pink-400 rounded-full ring-4 ring-pink-900/40"></div>
+            </div>
+            <div class="md:w-5/12 w-full">
+                <div onclick="openLightbox('body.png', 'Initial Reveal Photo')" class="screenshot-glow glass aspect-video rounded-2xl border border-white/10 overflow-hidden relative group">
+                    <img src="body.png" alt="Reveal" class="fit-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
+                    <div class="hidden absolute inset-0 items-center justify-center text-slate-500 text-xs text-center p-4">Click to view: Photo</div>
+                    <div class="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <span class="bg-black/50 px-4 py-2 rounded-full text-xs backdrop-blur-sm border border-white/20">Click to enlarge</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Milestone 5 (Left Content, Right Image) -->
+        <div class="reveal mb-24 md:mb-32 flex flex-col md:flex-row items-start md:items-center justify-between w-full gap-8 pl-10 md:pl-0">
+            <div class="md:w-5/12 w-full text-left md:text-right">
+                <div class="glass p-6 md:p-8 rounded-[2rem]">
+                    <span class="text-rose-400 font-bold text-xs uppercase tracking-[0.2em]">Face Reveal</span>
+                    <h3 class="text-2xl md:text-3xl font-semibold mt-2">The most mesmerizing person</h3>
+                    <p class="text-slate-400 mt-4 text-sm md:text-base leading-relaxed">Made me genuinely speechless. You are absolutely beautiful, stunning, amazing looking, gorgeous, radiant, and breathtaking.</p>
+                </div>
+            </div>
+            <div class="hidden md:flex items-center justify-center w-2/12 z-10">
+                <div class="w-4 h-4 bg-rose-400 rounded-full ring-4 ring-rose-900/40"></div>
+            </div>
+            <div class="md:w-5/12 w-full">
+                <div onclick="openLightbox('face.png', 'Face Reveal Photo')" class="screenshot-glow glass aspect-video rounded-2xl border border-white/10 overflow-hidden relative group">
+                    <img src="face.png" alt="Face Reveal" class="fit-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
+                    <div class="hidden absolute inset-0 items-center justify-center text-slate-500 text-xs text-center p-4">Click to view: Photo</div>
+                    <div class="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <span class="bg-black/50 px-4 py-2 rounded-full text-xs backdrop-blur-sm border border-white/20">Click to enlarge</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+    </section>
+
+    <!-- Counter Section -->
+    <section class="py-16 md:py-24 bg-slate-900/50 relative overflow-hidden">
+        <div class="max-w-4xl mx-auto px-6 text-center">
+            <h2 class="text-2xl md:text-4xl font-bold mb-4">Time spent together</h2>
+            <p id="fun-fact" class="text-blue-300/60 text-xs md:text-sm mb-12 italic font-light">Our journey in numbers...</p>
+            <div id="counter" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="glass p-6 md:p-8 rounded-2xl border-t-2 border-blue-500/20">
+                    <div id="days" class="text-3xl md:text-5xl font-bold text-blue-400">0</div>
+                    <div class="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold mt-2">Days</div>
+                </div>
+                <div class="glass p-6 md:p-8 rounded-2xl border-t-2 border-purple-500/20">
+                    <div id="hours" class="text-3xl md:text-5xl font-bold text-purple-400">0</div>
+                    <div class="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold mt-2">Hours</div>
+                </div>
+                <div class="glass p-6 md:p-8 rounded-2xl border-t-2 border-pink-500/20">
+                    <div id="minutes" class="text-3xl md:text-5xl font-bold text-pink-400">0</div>
+                    <div class="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold mt-2">Minutes</div>
+                </div>
+                <div class="glass p-6 md:p-8 rounded-2xl border-t-2 border-red-500/20">
+                    <div id="seconds" class="text-3xl md:text-5xl font-bold text-red-400">0</div>
+                    <div class="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold mt-2">Seconds</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- The Finale -->
+    <section class="min-h-screen flex items-center justify-center p-6 overflow-hidden">
+        <div id="proposal-box" class="glass max-w-2xl w-full p-8 md:p-12 rounded-[3rem] text-center shadow-2xl relative min-h-[450px] flex flex-col justify-center border border-white/10 transition-all duration-700">
+            
+            <div id="countdown-content" class="space-y-8">
+                <h2 class="text-xl md:text-3xl text-slate-400 font-light">Ready for the New Year?</h2>
+                <div id="timer" class="text-8xl md:text-[10rem] font-black text-white tracking-tighter">5</div>
+                <button onclick="startFinalCountdown()" id="start-btn" class="w-full md:w-auto bg-indigo-600 hover:bg-indigo-500 text-white px-12 py-5 rounded-full font-bold transition-all shadow-xl shadow-indigo-500/30 hover:scale-105 active:scale-95 text-lg">
+                    Celebrate with Me
+                </button>
+            </div>
+
+            <div id="celebration-content" class="hidden space-y-8">
+                <h2 id="ny-message" class="text-4xl md:text-7xl font-black text-yellow-400 drop-shadow-[0_0_15px_rgba(250,204,21,0.5)] uppercase italic tracking-tighter">Happy New Year!</h2>
+                <p class="text-slate-300 text-base md:text-xl leading-relaxed fade-in font-light">Another year down, and I'm so grateful I spent it with my favorite person.</p>
+                <button onclick="showProposal()" class="w-full md:w-auto bg-gradient-to-r from-pink-500 to-rose-500 text-white px-12 py-5 rounded-full font-bold transition-all hover:scale-105 shadow-xl fade-in active:scale-95 text-lg">
+                    One more thing...
+                </button>
+            </div>
+
+            <div id="marry-me-content" class="hidden">
+                <div class="mb-4">
+                    <span class="text-[10px] md:text-xs uppercase tracking-[0.2em] text-pink-400 font-bold">My New Year's Wish</span>
+                    <h2 class="text-5xl md:text-8xl font-bold cursive text-white mt-4 mb-6 floating leading-tight">Will You Marry Me?</h2>
+                </div>
+                
+                <div class="text-slate-300 space-y-4 mb-10 max-w-sm mx-auto px-2 font-light">
+                    <p class="text-lg">You've been the best part of my life since we met.</p>
+                    <p class="italic text-pink-300 font-medium">I told you I'd ask every single year... and I meant it.</p>
+                </div>
+                
+                <div class="mt-8 p-4 border border-slate-700/50 rounded-2xl bg-black/40">
+                    <p class="text-[10px] text-slate-500 mb-4 uppercase tracking-[0.3em] font-bold">The promise that stays</p>
+                    <div onclick="openLightbox('propose.png', 'Our Forever Promise')" class="w-full aspect-video bg-slate-800 rounded-xl flex items-center justify-center border border-slate-700 overflow-hidden relative group cursor-pointer">
+                        <img src="click.png" alt="Original Promise" class="fit-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
+                        <span class="hidden absolute inset-0 items-center justify-center text-slate-600 px-4 text-[10px] text-center italic">[ Click to expand: Original Promise ]</span>
+                        <div class="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <span class="bg-black/70 px-4 py-2 rounded-full text-[10px] border border-white/20">Click to read full promise</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="text-center py-16 text-slate-600 text-[10px] uppercase tracking-[0.5em] font-bold opacity-50">
+        Made with whatever I had for you
+    </footer>
+
+    <script>
+        // Set start date to 12-Oct-2025 10:50 PM GMT+6
+        // Date(year, monthIndex, day, hours, minutes)
+        // Note: Month is 0-indexed, so October is index 9.
+        // We use Date.UTC to handle the timezone offset specifically.
+        // GMT+6 is 6 hours ahead of UTC, so we subtract 6 hours from the target to get UTC time.
+        const startDate = new Date(Date.UTC(2025, 9, 12, 16, 50, 0)); 
+
+        // --- LIGHTBOX LOGIC ---
+        function openLightbox(src, caption) {
+            const lightbox = document.getElementById('lightbox');
+            const img = document.getElementById('lightbox-img');
+            const cap = document.getElementById('lightbox-caption');
+            
+            img.src = src;
+            cap.innerText = caption;
+            lightbox.classList.add('active');
+            document.body.style.overflow = 'hidden'; // Prevent scroll
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.remove('active');
+            document.body.style.overflow = 'auto'; // Restore scroll
+        }
+
+        // --- PLAYLIST SYSTEM ---
+        const playlist = [
+            { title: "Moonlight - Chase Atlantic", url: "Moonlight - Chase Atlantic.mp3" },
+            { title: "Heaven And Back - Chase Atlantic", url: "HEAVEN AND BACK - Chase Atlantic.mp3" },
+            { title: "Consume (feat. Goon Des Garcons) - Chase Atlantic", url: "Consume (feat. Goon Des Garcons) - Chase Atlantic.mp3" }
+        ];
+        
+        let currentTrackIndex = 0;
+        const music = document.getElementById('bg-music');
+        const musicToggle = document.getElementById('music-toggle');
+        const musicSkip = document.getElementById('music-skip');
+        const musicOnIcon = document.getElementById('music-on');
+        const musicOffIcon = document.getElementById('music-off');
+        const trackDisplay = document.getElementById('track-display');
+        const trackNameLabel = document.getElementById('track-name');
+
+        function loadTrack(index) {
+            const track = playlist[index];
+            music.src = track.url;
+            trackNameLabel.innerText = track.title;
+            music.load();
+            trackDisplay.style.opacity = '1';
+            trackDisplay.classList.remove('hidden');
+        }
+
+        function playNext() {
+            currentTrackIndex = (currentTrackIndex + 1) % playlist.length;
+            loadTrack(currentTrackIndex);
+            music.play().then(() => {
+                musicOnIcon.classList.remove('hidden');
+                musicOffIcon.classList.add('hidden');
+            }).catch(e => console.log("Blocked"));
+        }
+
+        music.addEventListener('ended', playNext);
+        musicToggle.addEventListener('click', () => {
+            if (music.paused) {
+                music.play().then(() => {
+                    musicOnIcon.classList.remove('hidden');
+                    musicOffIcon.classList.add('hidden');
+                    trackDisplay.style.opacity = '1';
+                });
+            } else {
+                music.pause();
+                musicOnIcon.classList.add('hidden');
+                musicOffIcon.classList.remove('hidden');
+            }
+        });
+        musicSkip.addEventListener('click', playNext);
+        loadTrack(0);
+
+        // --- COUNTER LOGIC ---
+        function updateCounter() {
+            const now = new Date();
+            const diff = now - startDate;
+            
+            // If the date hasn't passed yet, show 0s
+            const safeDiff = diff > 0 ? diff : 0;
+
+            const d = Math.floor(safeDiff / (1000 * 60 * 60 * 24));
+            const h = Math.floor((safeDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const m = Math.floor((safeDiff % (1000 * 60 * 60)) / (1000 * 60));
+            const s = Math.floor((safeDiff % (1000 * 60)) / 1000);
+            
+            document.getElementById('days').innerText = d;
+            document.getElementById('hours').innerText = h;
+            document.getElementById('minutes').innerText = m;
+            document.getElementById('seconds').innerText = s;
+
+            const totalHours = Math.floor(safeDiff / (1000 * 60 * 60));
+            document.getElementById('fun-fact').innerText = `That's ${totalHours.toLocaleString()} hours of being my favorite person.`;
+        }
+        setInterval(updateCounter, 1000);
+        updateCounter();
+
+        // --- SCROLL REVEAL ---
+        function reveal() {
+            const reveals = document.querySelectorAll(".reveal");
+            const windowHeight = window.innerHeight;
+            reveals.forEach(el => {
+                const elementTop = el.getBoundingClientRect().top;
+                if (elementTop < windowHeight - 100) {
+                    el.classList.add("active");
+                }
+            });
+        }
+        window.addEventListener("scroll", reveal);
+        window.addEventListener("load", reveal);
+
+        // --- STARS ---
+        const starsContainer = document.getElementById('stars-container');
+        for (let i = 0; i < 150; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            const size = Math.random() * 2 + 'px';
+            star.style.width = size;
+            star.style.height = size;
+            star.style.top = Math.random() * 100 + '%';
+            star.style.left = Math.random() * 100 + '%';
+            star.style.setProperty('--duration', (Math.random() * 3 + 2) + 's');
+            starsContainer.appendChild(star);
+        }
+
+        // --- FINAL COUNTDOWN ---
+        let countdownValue = 5;
+        function startFinalCountdown() {
+            document.getElementById('start-btn').style.display = 'none';
+            const timerEl = document.getElementById('timer');
+            const interval = setInterval(() => {
+                countdownValue--;
+                if (countdownValue > 0) {
+                    timerEl.innerText = countdownValue;
+                } else {
+                    clearInterval(interval);
+                    showCelebration();
+                }
+            }, 1000);
+        }
+
+        function showCelebration() {
+            document.getElementById('countdown-content').classList.add('hidden');
+            document.getElementById('celebration-content').classList.remove('hidden');
+            launchFireworks();
+        }
+
+        function launchFireworks() {
+            const duration = 15 * 1000;
+            const end = Date.now() + duration;
+            (function frame() {
+              confetti({ particleCount: 3, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#6366f1', '#ec4899'] });
+              confetti({ particleCount: 3, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#38bdf8', '#fb7185'] });
+              if (Date.now() < end) requestAnimationFrame(frame);
+            }());
+        }
+
+        function showProposal() {
+            document.getElementById('celebration-content').classList.add('hidden');
+            const marryMe = document.getElementById('marry-me-content');
+            marryMe.classList.remove('hidden');
+            marryMe.classList.add('fade-in');
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        }
+    </script>
+</body>
+</html>
